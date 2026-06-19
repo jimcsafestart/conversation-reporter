@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Conversation quality reporter</title>
+<style>
+  :root {
+    --cream: #F7F5F0;
+    --white: #FFFFFF;
+    --ink: #1A1A1A;
+    --ink-mid: #555550;
+    --ink-light: #8A8A85;
+    --border: #E0DDD6;
+    --border-strong: #C8C4BC;
+    --accent: #2E6B4F;
+    --accent-light: #EAF3EE;
+    --accent-mid: #4A9970;
+    --amber: #B8620A;
+    --amber-light: #FDF3E7;
+    --red: #B03030;
+    --red-light: #FCEAEA;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+  header .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header .brand svg { opacity: 0.9; }
+  header .header-meta { font-size: 12px; opacity: 0.75; }
+
+  /* ── Page layout ── */
+  .page { max-width: 960px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+
+  /* ── Hero ── */
+  .hero { text-align: center; padding: 2.5rem 1rem 2rem; }
+  .hero h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+  .hero p { color: var(--ink-mid); font-size: 15px; max-width: 480px; margin: 0 auto; }
+
+  /* ── Report button ── */
+  .report-wrap { display: flex; justify-content: center; margin: 1.75rem 0 0; }
+  #reportBtn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-size: 18px;
+    font-weight: 600;
+    padding: 16px 56px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    letter-spacing: 0.01em;
+    transition: background 0.15s, transform 0.1s;
+    box-shadow: 0 2px 8px rgba(46,107,79,0.25);
+  }
+  #reportBtn:hover { background: #245C43; }
+  #reportBtn:active { transform: scale(0.98); }
+
+  /* ── Divider ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0 1.75rem; }
+
+  /* ── Stats bar ── */
+  .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 1.75rem; }
+  .stat-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    text-align: center;
+  }
+  .stat-card .num { font-size: 26px; font-weight: 700; color: var(--accent); }
+  .stat-card .lbl { font-size: 12px; color: var(--ink-light); margin-top: 2px; }
+
+  /* ── Section title ── */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .section-head h2 { font-size: 16px; font-weight: 600; }
+
+  /* ── Filters ── */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .filters select, .filters input {
+    font-size: 13px;
+    padding: 6px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    color: var(--ink);
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* ── Export button ── */
+  .export-btn {
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--white);
+    color: var(--ink);
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 500;
+    transition: background 0.12s;
+  }
+  .export-btn:hover { background: var(--cream); }
+
+  /* ── Table ── */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); background: var(--white); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left;
+    padding: 10px 12px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--ink-light);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--cream);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--ink); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #FAFAF8; }
+
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--ink-light); font-size: 14px; }
+  .empty-state .big { font-size: 36px; margin-bottom: 8px; }
+
+  /* ── Score badges ── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge-green { background: var(--accent-light); color: var(--accent); }
+  .badge-amber { background: var(--amber-light); color: var(--amber); }
+  .badge-red { background: var(--red-light); color: var(--red); }
+
+  .mini-scores { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .mini { font-size: 11px; padding: 2px 6px; border-radius: 10px; font-weight: 500; }
+  .mini-c { background: #E8F0FD; color: #1A4FA8; }
+  .mini-e { background: #F0EAF8; color: #6B3FA0; }
+  .mini-cl { background: #E8F7ED; color: #1A6B42; }
+
+  /* ── Modal ── */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--white);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 2rem;
+    width: 100%;
+    max-width: 600px;
+    max-height: 92vh;
+    overflow-y: auto;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: none;
+    border: none;
+    font-size: 22px;
+    cursor: pointer;
+    color: var(--ink-light);
+    line-height: 1;
+    padding: 2px 6px;
+  }
+  .modal-close:hover { color: var(--ink); }
+  .modal h2 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .modal .sub { font-size: 13px; color: var(--ink-mid); margin-bottom: 1.5rem; }
+
+  /* ── Rubric pills ── */
+  .rubric-pills { display: flex; gap: 8px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pill-c { background: #E8F0FD; color: #1A4FA8; }
+  .pill-e { background: #F0EAF8; color: #6B3FA0; }
+  .pill-cl { background: #E8F7ED; color: #1A6B42; }
+
+  /* ── Form fields ── */
+  .fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media(max-width:520px){ .fields-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .field.inline { margin-bottom: 0; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--ink-mid); text-transform: uppercase; letter-spacing: 0.04em; }
+  .field input, .field select, .field textarea {
+    font-size: 14px;
+    padding: 9px 11px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    transition: border-color 0.12s, box-shadow 0.12s;
+    resize: vertical;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--accent-mid);
+    box-shadow: 0 0 0 3px rgba(74,153,112,0.15);
+    background: var(--white);
+  }
+  .field textarea { min-height: 150px; }
+
+  /* ── Result card ── */
+  .result-card {
+    display: none;
+    background: var(--accent-light);
+    border: 1px solid #C2DFD0;
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-top: 1.25rem;
+  }
+  .result-card.show { display: block; }
+  .result-top { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; }
+  .result-score-big { font-size: 36px; font-weight: 700; color: var(--accent); line-height: 1; }
+  .result-score-big span { font-size: 16px; font-weight: 400; color: var(--ink-mid); }
+  .breakdown { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .breakdown-item { background: var(--white); border-radius: var(--radius-sm); padding: 8px 12px; text-align: center; border: 1px solid var(--border); flex: 1; min-width: 80px; }
+  .breakdown-item .b-score { font-size: 18px; font-weight: 700; }
+  .breakdown-item .b-label { font-size: 11px; color: var(--ink-mid); margin-top: 2px; }
+  .b-c { color: #1A4FA8; }
+  .b-e { color: #6B3FA0; }
+  .b-cl { color: #1A6B42; }
+  .feedback-section { background: var(--white); border-radius: var(--radius-sm); padding: 1rem; border: 1px solid var(--border); }
+  .feedback-section h4 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--ink); }
+  .feedback-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-bottom: 6px; }
+  .feedback-row:last-child { margin-bottom: 0; }
+  .fb-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+  .fb-good { background: var(--accent); }
+  .fb-improve { background: var(--amber); }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.5rem; }
+  .btn {
+    padding: 10px 22px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    border: 1px solid var(--border-strong);
+    background: var(--white);
+    color: var(--ink);
+    transition: background 0.12s;
+  }
+  .btn:hover { background: var(--cream); }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    box-shadow: 0 1px 4px rgba(46,107,79,0.2);
+  }
+  .btn-primary:hover { background: #245C43; border-color: #245C43; }
+  .btn-primary:disabled { background: var(--ink-light); border-color: var(--ink-light); cursor: not-allowed; }
+
+  .status-msg { font-size: 13px; color: var(--ink-mid); text-align: center; margin-top: 8px; min-height: 18px; }
+
+  /* ── Frequency table ── */
+  .freq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 1.5rem; }
+  @media(max-width:600px){ .freq-grid { grid-template-columns: 1fr; } }
+  .freq-table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+  .freq-table-wrap h3 { font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+  .freq-table { width: 100%; font-size: 13px; border-collapse: collapse; }
+  .freq-table td { padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .freq-table td:last-child { text-align: right; font-weight: 600; color: var(--accent); }
+  .freq-table tr:last-child td { border-bottom: none; }
+
+  /* ── Detail modal ── */
+  .detail-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+  .detail-overlay.open { display: flex; }
+  .detail-modal {
+    background: var(--white);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    position: relative;
+    border: 1px solid var(--border);
+  }
+  .detail-modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 1rem; }
+  .detail-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .detail-row:last-of-type { border-bottom: none; }
+  .detail-row .lbl { color: var(--ink-mid); }
+  .transcript-box { background: var(--cream); border-radius: var(--radius-sm); padding: 1rem; font-size: 13px; color: var(--ink-mid); margin-top: 1rem; line-height: 1.6; max-height: 200px; overflow-y: auto; border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+      <rect x="2" y="2" width="16" height="16" rx="4" fill="white" fill-opacity="0.2"/>
+      <path d="M6 7h8M6 10h6M6 13h4" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    Conversation quality reporter
+  </div>
+  <span class="header-meta">Manager coaching tool</span>
+</header>
+
+<div class="page">
+
+  <div class="hero">
+    <h1>How was your conversation?</h1>
+    <p>Log a team conversation and get instant AI feedback scored against the Connect · Engage · Close rubric.</p>
+    <div class="report-wrap">
+      <button id="reportBtn" onclick="openModal()">Report</button>
+    </div>
+  </div>
+
+  <hr class="divider" />
+
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-card"><div class="num" id="statTotal">0</div><div class="lbl">Total conversations</div></div>
+    <div class="stat-card"><div class="num" id="statAvg">—</div><div class="lbl">Average score /10</div></div>
+    <div class="stat-card"><div class="num" id="statManagers">0</div><div class="lbl">Managers reporting</div></div>
+    <div class="stat-card"><div class="num" id="statWorkers">0</div><div class="lbl">Workers covered</div></div>
+  </div>
+
+  <div class="section-head">
+    <h2>All reports</h2>
+    <button class="export-btn" onclick="exportCSV()">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Export CSV
+    </button>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="filterSearch" placeholder="Search manager or worker…" oninput="renderTable()" style="min-width:180px;" />
+    <select id="filterDept" onchange="renderTable()">
+      <option value="">All departments</option>
+    </select>
+    <select id="filterScore" onchange="renderTable()">
+      <option value="">All scores</option>
+      <option value="high">Strong (8–10)</option>
+      <option value="mid">Fair (5–7)</option>
+      <option value="low">Needs work (0–4)</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <div id="tableContainer">
+      <div class="empty-state">
+        <div class="big">📋</div>
+        No reports yet — click <strong>Report</strong> to log the first conversation.
+      </div>
+    </div>
+  </div>
+
+  <div class="freq-grid" id="freqGrid" style="display:none">
+    <div class="freq-table-wrap">
+      <h3>Conversations by manager</h3>
+      <table class="freq-table" id="freqManager"></table>
+    </div>
+    <div class="freq-table-wrap">
+      <h3>Conversations by worker</h3>
+      <table class="freq-table" id="freqWorker"></table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Report modal ── -->
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" onclick="closeModal()" aria-label="Close">×</button>
+    <h2 id="modalTitle">New conversation report</h2>
+    <p class="sub">Fill in the details and describe or paste the conversation transcript below.</p>
+
+    <div class="rubric-pills">
+      <span class="pill pill-c">🤝 Connect /3</span>
+      <span class="pill pill-e">💬 Engage /4</span>
+      <span class="pill pill-cl">✅ Close /3</span>
+    </div>
+
+    <div class="fields-grid">
+      <div class="field inline">
+        <label>Manager name</label>
+        <input type="text" id="fManager" placeholder="e.g. Alex Rivera" />
+      </div>
+      <div class="field inline">
+        <label>Worker name</label>
+        <input type="text" id="fWorker" placeholder="e.g. Sam Okafor" />
+      </div>
+      <div class="field inline">
+        <label>Department</label>
+        <input type="text" id="fDept" placeholder="e.g. Customer success" />
+      </div>
+      <div class="field inline">
+        <label>Conversation date</label>
+        <input type="date" id="fDate" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Conversation transcript or summary</label>
+      <textarea id="fText" placeholder="Describe what happened in the conversation — who said what, how the manager opened it, the questions they asked, and how it ended. The more detail, the more accurate the scoring."></textarea>
+    </div>
+
+    <div class="result-card" id="resultCard">
+      <div class="result-top">
+        <div>
+          <div class="result-score-big" id="rScore">—<span>/10</span></div>
+          <div id="rLabel" style="font-size:13px;margin-top:2px;"></div>
+        </div>
+        <div class="breakdown" id="rBreakdown" style="flex:1;"></div>
+      </div>
+      <div class="feedback-section" id="rFeedback"></div>
+    </div>
+
+    <p class="status-msg" id="statusMsg"></p>
+
+    <div class="btn-row">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="submitBtn" onclick="submitReport()">Analyse &amp; save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Detail modal ── -->
+<div class="detail-overlay" id="detailOverlay">
+  <div class="detail-modal" role="dialog" aria-modal="true">
+    <button class="modal-close" onclick="closeDetail()" aria-label="Close">×</button>
+    <h3 id="dTitle">Report detail</h3>
+    <div id="dBody"></div>
+  </div>
+</div>
+
+<script>
+// ── Storage ──────────────────────────────────────────
+let reports = [];
+try { const s = localStorage.getItem('cqr_v2'); if (s) reports = JSON.parse(s); } catch(e){}
+function save() { try { localStorage.setItem('cqr_v2', JSON.stringify(reports)); } catch(e){} }
+
+// ── Helpers ──────────────────────────────────────────
+function badgeFor(score, max) {
+  const pct = score / max;
+  if (pct >= 0.8) return 'badge-green';
+  if (pct >= 0.5) return 'badge-amber';
+  return 'badge-red';
+}
+function labelFor(score) {
+  if (score >= 8) return 'Strong';
+  if (score >= 5) return 'Fair';
+  return 'Needs work';
+}
+function fmt(date) {
+  if (!date) return '—';
+  const [y,m,d] = date.split('-');
+  return `${d}/${m}/${y}`;
+}
+function freq(arr, key) {
+  const map = {};
+  arr.forEach(r => { map[r[key]] = (map[r[key]] || 0) + 1; });
+  return Object.entries(map).sort((a,b) => b[1]-a[1]);
+}
+
+// ── Modal open/close ──────────────────────────────────
+function openModal() {
+  document.getElementById('overlay').classList.add('open');
+  document.getElementById('fDate').valueAsDate = new Date();
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('statusMsg').textContent = '';
+  resetBtn();
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  ['fManager','fWorker','fDept','fText'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('statusMsg').textContent = '';
+  resetBtn();
+}
+function resetBtn() {
+  const b = document.getElementById('submitBtn');
+  b.disabled = false;
+  b.textContent = 'Analyse & save';
+}
+function closeDetail() { document.getElementById('detailOverlay').classList.remove('open'); }
+
+// ── Submit ────────────────────────────────────────────
+async function submitReport() {
+  const manager = document.getElementById('fManager').value.trim();
+  const worker  = document.getElementById('fWorker').value.trim();
+  const dept    = document.getElementById('fDept').value.trim();
+  const date    = document.getElementById('fDate').value;
+  const text    = document.getElementById('fText').value.trim();
+
+  if (!manager) { setStatus('Please enter the manager name.'); return; }
+  if (!worker)  { setStatus('Please enter the worker name.'); return; }
+  if (!text)    { setStatus('Please add a conversation description.'); return; }
+
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Scoring…';
+  setStatus('Sending to AI for scoring…');
+
+  const systemPrompt = `You are an expert coaching quality assessor. Score this manager-worker conversation using the following rubric:
+
+CONNECT (out of 3 points):
+- Approached obviously — did not sneak up on the worker (1 point)
+- Checked if the worker was available for a conversation (1 point)
+- If not available, politely offered to come back later (1 point — give full credit if worker was available and this wasn't needed)
+
+ENGAGE (out of 4 points):
+- Asked follow-up questions (1 point)
+- Actively listened using verbal affirmations like "uh huh" or "yes" (1 point)
+- Asked a relevant follow-up question demonstrating active listening (1 point)
+- Used at least one open question (1 point)
+
+CLOSE (out of 3 points):
+- Thanked the worker appropriately given the tone of the conversation (1 point)
+- Recapped key points of the conversation (1 point)
+- Promised to follow up and said goodbye (1 point)
+
+Also note: all conversations should be respectful throughout. If the conversation is disrespectful in any way, deduct points from the relevant section.
+
+Respond ONLY with this exact JSON — no other text, no markdown:
+{"connect":2,"engage":3,"close":2,"overall":7,"highlight1":"One specific thing the manager did well.","highlight2":"Another specific thing the manager did well.","improve":"One specific, actionable thing the manager should work on next time.","respectful":true}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: `Manager: ${manager}\nWorker: ${worker}\nDepartment: ${dept || 'Not specified'}\nDate: ${date}\n\nConversation:\n${text}` }]
+      })
+    });
+
+    const data = await res.json();
+    const raw = (data.content || []).map(b => b.text || '').join('');
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const s = JSON.parse(clean);
+
+    // Show result card
+    const overall = Math.min(10, Math.max(0, Number(s.overall) || (s.connect + s.engage + s.close)));
+    document.getElementById('rScore').innerHTML = `${overall}<span>/10</span>`;
+    document.getElementById('rLabel').innerHTML = `<span class="badge ${badgeFor(overall,10)}">${labelFor(overall)}</span>`;
+    document.getElementById('rBreakdown').innerHTML = `
+      <div class="breakdown-item"><div class="b-score b-c">${s.connect}/3</div><div class="b-label">Connect</div></div>
+      <div class="breakdown-item"><div class="b-score b-e">${s.engage}/4</div><div class="b-label">Engage</div></div>
+      <div class="breakdown-item"><div class="b-score b-cl">${s.close}/3</div><div class="b-label">Close</div></div>
+    `;
+    document.getElementById('rFeedback').innerHTML = `
+      <h4>Feedback for ${manager}</h4>
+      <div class="feedback-row"><div class="fb-dot fb-good"></div><div>${s.highlight1}</div></div>
+      <div class="feedback-row"><div class="fb-dot fb-good"></div><div>${s.highlight2}</div></div>
+      <div class="feedback-row"><div class="fb-dot fb-improve"></div><div><strong>Work on:</strong> ${s.improve}</div></div>
+      ${!s.respectful ? '<div class="feedback-row"><div class="fb-dot" style="background:#B03030"></div><div style="color:#B03030"><strong>Note:</strong> Some aspects of this conversation may not have met the expected standard of respect.</div></div>' : ''}
+    `;
+    document.getElementById('resultCard').classList.add('show');
+
+    // Save
+    const entry = {
+      id: Date.now(),
+      date, manager, worker, dept: dept || '',
+      connect: s.connect, engage: s.engage, close: s.close,
+      overall,
+      highlight1: s.highlight1, highlight2: s.highlight2,
+      improve: s.improve, respectful: s.respectful,
+      text: text.slice(0, 500) + (text.length > 500 ? '…' : '')
+    };
+    reports.unshift(entry);
+    save();
+    renderAll();
+    setStatus('');
+    btn.textContent = 'Saved ✓';
+    setTimeout(closeModal, 2200);
+
+  } catch(err) {
+    setStatus('Scoring failed — please try again.');
+    btn.disabled = false;
+    btn.textContent = 'Analyse & save';
+  }
+}
+
+function setStatus(msg) { document.getElementById('statusMsg').textContent = msg; }
+
+// ── Render ────────────────────────────────────────────
+function renderAll() {
+  renderStats();
+  renderTable();
+  renderFreq();
+  renderFilters();
+}
+
+function renderStats() {
+  const t = reports.length;
+  document.getElementById('statTotal').textContent = t;
+  document.getElementById('statAvg').textContent = t ? (reports.reduce((a,r)=>a+r.overall,0)/t).toFixed(1) : '—';
+  document.getElementById('statManagers').textContent = new Set(reports.map(r=>r.manager)).size;
+  document.getElementById('statWorkers').textContent = new Set(reports.map(r=>r.worker)).size;
+}
+
+function renderFilters() {
+  const sel = document.getElementById('filterDept');
+  const current = sel.value;
+  const depts = [...new Set(reports.map(r=>r.dept).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All departments</option>' + depts.map(d=>`<option value="${d}" ${d===current?'selected':''}>${d}</option>`).join('');
+}
+
+function renderTable() {
+  const search = document.getElementById('filterSearch').value.toLowerCase();
+  const dept   = document.getElementById('filterDept').value;
+  const score  = document.getElementById('filterScore').value;
+
+  let rows = reports.filter(r => {
+    if (search && !r.manager.toLowerCase().includes(search) && !r.worker.toLowerCase().includes(search)) return false;
+    if (dept && r.dept !== dept) return false;
+    if (score === 'high' && r.overall < 8) return false;
+    if (score === 'mid' && (r.overall < 5 || r.overall > 7)) return false;
+    if (score === 'low' && r.overall > 4) return false;
+    return true;
+  });
+
+  const container = document.getElementById('tableContainer');
+  if (rows.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="big">📋</div>' + (reports.length === 0 ? 'No reports yet — click <strong>Report</strong> to log the first conversation.' : 'No reports match your filters.') + '</div>';
+    return;
+  }
+
+  container.innerHTML = `<table>
+    <thead><tr>
+      <th>Date</th><th>Manager</th><th>Worker</th><th>Department</th>
+      <th>Score</th><th>Breakdown</th><th>Work on</th><th></th>
+    </tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td style="white-space:nowrap">${fmt(r.date)}</td>
+      <td><strong>${r.manager}</strong></td>
+      <td>${r.worker}</td>
+      <td>${r.dept || '—'}</td>
+      <td><span class="badge ${badgeFor(r.overall,10)}">${r.overall}/10 ${labelFor(r.overall)}</span></td>
+      <td>
+        <div class="mini-scores">
+          <span class="mini mini-c">C ${r.connect}/3</span>
+          <span class="mini mini-e">E ${r.engage}/4</span>
+          <span class="mini mini-cl">Cl ${r.close}/3</span>
+        </div>
+      </td>
+      <td style="max-width:200px;color:#666;font-size:12px;">${r.improve || ''}</td>
+      <td><button onclick="showDetail(${r.id})" style="font-size:12px;padding:4px 10px;border:1px solid #ddd;background:#fff;border-radius:5px;cursor:pointer;">View</button></td>
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function renderFreq() {
+  if (reports.length === 0) { document.getElementById('freqGrid').style.display='none'; return; }
+  document.getElementById('freqGrid').style.display='grid';
+  const mgr = freq(reports,'manager');
+  const wrk = freq(reports,'worker');
+  document.getElementById('freqManager').innerHTML = mgr.map(([n,c])=>`<tr><td>${n}</td><td>${c} conversation${c>1?'s':''}</td></tr>`).join('');
+  document.getElementById('freqWorker').innerHTML  = wrk.map(([n,c])=>`<tr><td>${n}</td><td>${c} conversation${c>1?'s':''}</td></tr>`).join('');
+}
+
+// ── Detail modal ──────────────────────────────────────
+function showDetail(id) {
+  const r = reports.find(x=>x.id===id);
+  if (!r) return;
+  document.getElementById('dTitle').textContent = `${r.manager} → ${r.worker}`;
+  document.getElementById('dBody').innerHTML = `
+    <div class="detail-row"><span class="lbl">Date</span><span>${fmt(r.date)}</span></div>
+    <div class="detail-row"><span class="lbl">Department</span><span>${r.dept||'—'}</span></div>
+    <div class="detail-row"><span class="lbl">Overall score</span><span><strong>${r.overall}/10</strong> — ${labelFor(r.overall)}</span></div>
+    <div class="detail-row"><span class="lbl">Connect</span><span>${r.connect}/3</span></div>
+    <div class="detail-row"><span class="lbl">Engage</span><span>${r.engage}/4</span></div>
+    <div class="detail-row"><span class="lbl">Close</span><span>${r.close}/3</span></div>
+    <div class="detail-row"><span class="lbl">Respectful</span><span>${r.respectful ? '✅ Yes' : '⚠️ Concern flagged'}</span></div>
+    <div style="margin-top:1rem">
+      <p style="font-size:12px;font-weight:600;color:var(--ink-mid);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">Feedback</p>
+      <div class="feedback-row" style="font-size:13px;margin-bottom:6px"><div class="fb-dot fb-good" style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:4px"></div><div>${r.highlight1}</div></div>
+      <div class="feedback-row" style="font-size:13px;margin-bottom:6px"><div class="fb-dot fb-good" style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:4px"></div><div>${r.highlight2}</div></div>
+      <div class="feedback-row" style="font-size:13px"><div class="fb-dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);flex-shrink:0;margin-top:4px"></div><div><strong>Work on:</strong> ${r.improve}</div></div>
+    </div>
+    ${r.text ? `<div class="transcript-box">${r.text}</div>` : ''}
+    <button onclick="deleteReport(${r.id})" style="margin-top:1rem;font-size:12px;padding:5px 12px;border:1px solid #ddd;background:#fff;border-radius:5px;cursor:pointer;color:#B03030;">Delete this report</button>
+  `;
+  document.getElementById('detailOverlay').classList.add('open');
+}
+
+function deleteReport(id) {
+  if (!confirm('Delete this report?')) return;
+  reports = reports.filter(r=>r.id!==id);
+  save();
+  renderAll();
+  closeDetail();
+}
+
+// ── Export CSV ────────────────────────────────────────
+function exportCSV() {
+  if (!reports.length) { alert('No reports to export yet.'); return; }
+  const h = ['Date','Manager','Worker','Department','Connect /3','Engage /4','Close /3','Overall /10','Score label','Respectful','Highlight 1','Highlight 2','Work on','Transcript excerpt'];
+  const rows = reports.map(r => [
+    r.date, r.manager, r.worker, r.dept,
+    r.connect, r.engage, r.close, r.overall, labelFor(r.overall),
+    r.respectful ? 'Yes' : 'Concern',
+    `"${(r.highlight1||'').replace(/"/g,'""')}"`,
+    `"${(r.highlight2||'').replace(/"/g,'""')}"`,
+    `"${(r.improve||'').replace(/"/g,'""')}"`,
+    `"${(r.text||'').replace(/"/g,'""')}"`
+  ]);
+  const csv = [h, ...rows].map(r=>r.join(',')).join('\n');
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv],{type:'text/csv'})),
+    download: `conversation_reports_${new Date().toISOString().slice(0,10)}.csv`
+  });
+  a.click();
+}
+
+// ── Init ──────────────────────────────────────────────
+renderAll();
+</script>
+</body>
+</html>
